@@ -1,0 +1,66 @@
+# ============================================================
+# EER RecyclePro — .gitignore
+# ============================================================
+
+# Environment files (contengono segreti!)
+.env
+.env.local
+.env.development
+.env.production
+.env.production.example
+.env.*.local
+# Docker env locale (contiene password dev)
+.env.docker
+
+# Dependencies
+node_modules/
+dist/
+build/
+*.tgz
+
+# Database
+data/*.sqlite
+data/*.sqlite-shm
+data/*.sqlite-wal
+data/*.sqlite-journal
+*.db
+
+# OS
+.DS_Store
+Thumbs.db
+*.log
+logs/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Docker
+nginx/ssl/*.crt
+nginx/ssl/*.key
+nginx/ssl/*.pem
+
+# Coverage
+coverage/
+.nyc_output/
+
+# Temp
+tmp/
+temp/
+
+# Docker volumes (non committare i nomi)
+volumes/
+
+# Backup
+backups/
+*.dump
+*.sql.gz
+
+# Localai
+.localai/
+
+# Predeploy
+scripts/predeploy-check.sh

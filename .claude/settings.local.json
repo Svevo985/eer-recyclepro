@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python3 -c ' *)",
+      "Bash(python -c \"import docx; print\\('ok'\\)\")",
+      "Bash(python -c ' *)",
+      "Bash(iconv -f cp1252 -t utf-8)",
+      "Bash(python *)",
+      "Bash(mvn clean *)"
+    ],
+    "additionalDirectories": [
+      "C:\\Users\\VittorioVizzaccaro\\OneDrive - softstrategyspa\\Desktop\\inps\\nuovo progetto kpmg\\GESTIM\\implementazione\\progetto_GESTIM"
+    ]
+  }
+}

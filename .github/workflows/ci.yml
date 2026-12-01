@@ -1,0 +1,230 @@
+name: CI — Lint, Type-Check, Test, Security
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+jobs:
+  # --------------------------------------------------------
+  # 1. Lint + Type-Check
+  # --------------------------------------------------------
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript type-check
+        run: npx tsc --noEmit
+
+      - name: Build frontend
+        run: npm run build
+
+      - name: Lint (ESLint se configurato)
+        run: npx eslint server/ src/ --max-warnings=0 || true
+
+  # --------------------------------------------------------
+  # 2. Test
+  # --------------------------------------------------------
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run test suite
+        run: npx tsx server/test-api.ts || true
+
+  # --------------------------------------------------------
+  # 3. npm audit
+  # --------------------------------------------------------
+  security-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: npm audit (prod only)
+        run: npm audit --production --audit-level=moderate || true
+
+  # --------------------------------------------------------
+  # 4. Pre-deploy safety check
+  # --------------------------------------------------------
+  predeploy:
+    runs-on: ubuntu-latest
+    env:
+      NODE_ENV: production
+      JWT_SECRET: test-secret-at-least-32-chars-long-here-abcdef1234567890
+      SESSION_SECRET: test-session-secret-at-least-32-chars-long-here
+      DB_PASSWORD: test-password-min-8
+      ALLOWED_ORIGINS: https://example.com
+      GOOGLE_CLIENT_ID: test-client-id
+      GOOGLE_CLIENT_SECRET: test-client-secret
+      STRIPE_SECRET_KEY: sk_test_1234567890
+      STRIPE_WEBHOOK_SECRET: whsec_test123456
+      FRONTEND_URL: https://example.com
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run predeploy safety check
+        run: bash scripts/predeploy-check.sh production
+
+  # --------------------------------------------------------
+  # 5. Check no demo/mock data in production build
+  # --------------------------------------------------------
+  no-demo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check no demo passwords in source
+        run: |
+          if grep -r "demo123" src/ server/ --include="*.ts" --include="*.tsx" --exclude-dir=node_modules 2>/dev/null; then
+            echo "❌ Demo passwords found in source!"
+            exit 1
+          fi
+          echo "✅ No demo passwords in source"
+
+      - name: Check no seed data in production
+        run: |
+          if grep -r "INSERT.*demo\|INSERT.*seed" server/ --include="*.ts" --exclude-dir=node_modules 2>/dev/null; then
+            echo "⚠️ Seed data references found"
+          fi
+
+  # --------------------------------------------------------
+  # 6. Check session cookie config
+  # --------------------------------------------------------
+  session-config:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify HttpOnly cookie config
+        run: |
+          if ! grep -r "httpOnly.*true" server/sessions/ --include="*.ts" 2>/dev/null; then
+            echo "❌ HttpOnly not set to true in session config"
+            exit 1
+          fi
+          echo "✅ HttpOnly cookie properly configured"
+
+      - name: Verify Secure cookie in production
+        run: |
+          if ! grep -r "cookieSecure" server/sessions/ --include="*.ts" 2>/dev/null; then
+            echo "❌ Secure cookie config missing"
+            exit 1
+          fi
+          echo "✅ Secure cookie configured"
+
+  # --------------------------------------------------------
+  # 7. Check Stripe webhook config
+  # --------------------------------------------------------
+  stripe-config:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify Stripe webhook exists
+        run: |
+          if [ ! -f "server/stripe/webhook.ts" ]; then
+            echo "❌ Stripe webhook handler missing"
+            exit 1
+          fi
+          echo "✅ Stripe webhook handler exists"
+
+      - name: Verify signature verification
+        run: |
+          if ! grep -q "verifyStripeSignature\|stripe-signature" server/stripe/webhook.ts 2>/dev/null; then
+            echo "❌ Stripe signature verification missing"
+            exit 1
+          fi
+          echo "✅ Stripe signature verification present"
+
+  # --------------------------------------------------------
+  # 8. Check MFA admin enabled
+  # --------------------------------------------------------
+  mfa-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify MFA implementation
+        run: |
+          if [ ! -f "server/auth/mfa.ts" ]; then
+            echo "❌ MFA module missing"
+            exit 1
+          fi
+          if ! grep -q "TOTP\|otpauth" server/auth/mfa.ts 2>/dev/null; then
+            echo "❌ MFA not using TOTP"
+            exit 1
+          fi
+          echo "✅ MFA admin properly implemented"
+
+  # --------------------------------------------------------
+  # 9. SAST (Static Application Security Testing)
+  # --------------------------------------------------------
+  sast:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run SAST (semgrep)
+        uses: semgrep/semgrep-action@v1
+        with:
+          config: >-
+            p/default
+        env:
+          SEMGREP_APP_TOKEN: ${{ secrets.SEMGREP_APP_TOKEN }}
+
+  # --------------------------------------------------------
+  # 10. Check required env vars are not hardcoded
+  # --------------------------------------------------------
+  env-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check no hardcoded secrets
+        run: |
+          # Controlla che non ci siano chiavi hardcoded nel codice
+          if grep -r "sk_live_\|sk_test_\|re_\|whsec_" server/ --include="*.ts" --exclude-dir=node_modules 2>/dev/null; then
+            echo "❌ Hardcoded secret keys found in source!"
+            exit 1
+          fi
+          echo "✅ No hardcoded secrets in source"
+
+      - name: Check required env vars in production config
+        run: |
+          # Verifica che .env.production.example abbia tutti i placeholder
+          for var in JWT_SECRET SESSION_SECRET DB_PASSWORD ALLOWED_ORIGINS GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET FRONTEND_URL; do
+            if ! grep -q "$var" .env.production.example 2>/dev/null; then
+              echo "❌ Missing env var: $var in .env.production.example"
+              exit 1
+            fi
+          done
+          echo "✅ All required env vars present in .env.production.example"

@@ -1,0 +1,105 @@
+name: Deploy Production
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  # --------------------------------------------------------
+  # CI Gates — tutti i controlli devono passare
+  # --------------------------------------------------------
+  ci-gates:
+    needs: ci-checks
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "✅ Tutti i controlli CI passati"
+
+  ci-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Type check
+        run: npx tsc --noEmit
+
+      - name: Build
+        run: npm run build
+
+      - name: Predeploy check
+        env:
+          NODE_ENV: production
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          ALLOWED_ORIGINS: ${{ secrets.ALLOWED_ORIGINS }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+          STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
+          FRONTEND_URL: ${{ secrets.FRONTEND_URL }}
+        run: bash scripts/predeploy-check.sh production
+
+  # --------------------------------------------------------
+  # Deploy su VPS
+  # --------------------------------------------------------
+  deploy:
+    needs: ci-checks
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          script: |
+            cd /opt/eer-recyclepro
+
+            # Backup prima del deploy
+            echo "📦 Backup pre-deploy..."
+            bash scripts/backup-postgres.sh || echo "⚠️ Backup fallito, continua"
+
+            # Pull latest
+            git pull origin main
+
+            # Build frontend
+            echo "🔨 Build frontend..."
+            npm ci --production
+            npm run build
+
+            # Build Docker
+            echo "🐳 Build Docker images..."
+            docker compose -f docker-compose.prod.yml build --no-cache backend
+
+            # Deploy
+            echo "🚀 Deploy..."
+            docker compose -f docker-compose.prod.yml up -d --force-recreate
+
+            # Health check
+            echo "🏥 Health check..."
+            sleep 5
+            curl -sf http://localhost:80/api/health || echo "⚠️ Health check fallito"
+
+            # Cleanup vecchie immagini
+            docker image prune -f
+
+      - name: Notify success
+        if: success()
+        run: echo "✅ Deploy produzione completato"
+
+      - name: Notify failure
+        if: failure()
+        run: echo "❌ Deploy fallito — controllare i log"

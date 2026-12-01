@@ -1,0 +1,63 @@
+# ============================================================
+# EER RecyclePro — Backend Dockerfile (multi-stage)
+# ============================================================
+
+# ---------- Base ----------
+FROM node:20-alpine AS base
+WORKDIR /app
+RUN apk add --no-cache bash postgresql-client openssl wget curl
+
+# ---------- Dependencies (prod only) ----------
+FROM base AS deps
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev
+
+# ---------- Dependencies (dev + prod) ----------
+FROM base AS deps-dev
+COPY package.json package-lock.json ./
+RUN npm ci
+
+# ---------- Dev ----------
+FROM base AS dev
+# Copia le dipendenze complete (include devDeps per tsx, tsc, ecc.)
+COPY --from=deps-dev /app/node_modules ./node_modules
+COPY . .
+ENV NODE_ENV=development
+EXPOSE 3000
+# Usa tsx per eseguire TypeScript direttamente
+CMD ["npx", "tsx", "server/index.ts"]
+
+# ---------- Build Frontend ----------
+FROM node:20-alpine AS frontend-builder
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+RUN npm run build
+
+# ---------- Prod ----------
+FROM base AS prod
+RUN apk add --no-cache nginx
+
+# Copy backend prod deps only
+COPY --from=deps /app/node_modules ./node_modules
+COPY server ./server
+COPY scripts ./scripts
+
+# Copy frontend build
+COPY --from=frontend-builder /app/dist ./dist
+
+# Copy nginx config
+COPY nginx/conf.d/prod.conf /etc/nginx/conf.d/default.conf
+
+# Make scripts executable
+RUN chmod +x /app/scripts/*.sh 2>/dev/null || true
+
+ENV NODE_ENV=production
+EXPOSE 3000
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=3 \
+  CMD wget --no-verbose --tries=1 --spider http://localhost:3000/api/health || exit 1
+
+CMD ["npx", "tsx", "server/index.ts"]

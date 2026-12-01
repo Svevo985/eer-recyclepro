@@ -1,0 +1,74 @@
+# ZAP Custom Rules — EER RecyclePro
+# Format: ID|Rule Name|Risk|Confidence|CWE|WASC|Description|Remediation
+# Regole tarate su risk/confidence BASSO per evitare false-positive in fase di taratura
+
+# === HIGH RISK (sempre abilitate) ===
+20011|Path Traversal|High|Medium|22|13|File path traversal vulnerability|Sanitize input paths
+20012|CRLF Injection|High|Medium|113|15|CRLF injection in HTTP headers|Validate and encode headers
+20014|Insecure Cookie|High|Medium|614|13|Cookie without secure flag|Set secure flag in production
+20013|Cookie No HttpOnly|High|Medium|1004|15|Cookie without httpOnly flag|Set httpOnly on session cookies
+20019|Cookie without SameSite|High|Medium|1005|15|Cookie without SameSite attribute|Set SameSite=Strict
+20020|Incomplete Authentication|High|Medium|639|44|Incomplete authentication vulnerability|Verify authentication for sensitive actions
+20038|User Control over URL|High|Medium|601|17|Unvalidated redirect|Validate redirect URLs
+20039|User Control in Host Header|High|Medium|745|17|Host header injection|Validate Host header
+20040|SQL Injection|High|Medium|89|19|SQL injection vulnerability|Use parameterized queries
+20041|XSS (General)|High|Medium|79|8|Cross-site scripting|Output encoding
+20042|XSS (Reflected)|High|Medium|79|8|Reflected XSS|Validate and encode input
+20043|XSS (Persistent)|High|Medium|79|8|Persistent XSS|Sanitize stored content
+20044|Open Redirect|High|Medium|601|17|Open redirect vulnerability|Validate redirect URLs
+20046|SSL/TLS Weak Cipher|High|Medium|326|13|Weak cipher suite|Use strong cipher suites
+20047|SSL/TLS Padding Oracle|High|Medium|347|13|Padding oracle vulnerability|Use authenticated encryption
+20048|SSL/TLS Man-in-the-Middle|High|Medium|384|13|MITM vulnerability|Use strong TLS configuration
+20049|Cleartext Transmission of Sensitive Info|High|Medium|319|13|Cleartext sensitive data|Use HTTPS for all sensitive data
+20050|Sensitive Information in URL|High|Medium|200|20|Sensitive data in URL|Move sensitive data to POST body
+
+# === MEDIUM RISK (abiltate per taratura) ===
+40012|External Redirect DoS|Medium|Medium|601|17|External redirect DoS|Validate redirect targets
+40014|Cookie without Secure Flag|Medium|Medium|614|13|Cookie secure flag missing|Set secure flag in production
+40015|Information Disclosure|Medium|Medium|200|105|Information leakage|Remove information leakage
+40016|Content Security Policy|Medium|Medium|693|17|Missing CSP|Add Content-Security-Policy header
+40017|Cacheable HTTPS Page|Medium|Medium|524|13|Cacheable sensitive page|Set cache control headers
+40018|X-Frame-Options Header|Medium|Medium|16|15|Missing X-Frame-Options|Add X-Frame-Options: DENY
+40019|X-Content-Type-Options Header|Medium|Medium|16|13|Missing X-Content-Type-Options|Add X-Content-Type-Options: nosniff
+40020|Content Type Sniffing|Medium|Medium|16|13|Content type sniffing|Set X-Content-Type-Options
+40021|Strict-Transport-Security|Medium|Medium|384|13|Missing HSTS header|Add Strict-Transport-Security header
+40022|Clickjacking|Medium|Medium|1021|15|Clickjacking vulnerability|Add X-Frame-Options header
+40023|Incomplete Auth|Medium|Medium|639|44|Incomplete authentication|Verify authentication
+40024|Session ID in URL|Medium|Medium|384|13|Session ID in URL|Use cookies for session IDs
+
+# === LOW RISK (disabilitate per taratura) ===
+10016|Web Browser XSS Protection Not Enabled|Low|Medium|79|8|XSS protection missing|Enable XSS protection
+10017|Cross-Domain Misconfiguration|Low|Medium|384|13|Cross-domain misconfiguration|Review cross-domain config
+10018|Mod headers missing|Low|Medium|16|13|Missing security headers|Add security headers
+10019|Server Leaks Version Info|Low|Medium|200|20|Server version disclosure|Remove server version headers
+10020|X-Debug-Token|Low|Medium|200|105|Debug token leakage|Remove debug tokens in production
+10021|X-Backside-Transport|Low|Medium|200|105|Backside transport info leak|Remove backside transport headers
+10022|Cookie without Domain|Low|Medium|614|13|Cookie domain missing|Set cookie domain properly
+10023|Cookie without Secure and HttpOnly|Low|Medium|614|13|Cookie missing secure and httpOnly|Set both secure and httpOnly
+10024|X-Powered-By Header|Low|Medium|200|105|Tech stack disclosure|Remove X-Powered-By header
+10025|X-AspNet-Version Header|Low|Medium|200|105|ASP.NET version disclosure|Remove ASP.NET version headers
+10026|X-AspNet-Mvc-Version Header|Low|Medium|200|105|ASP.NET MVC version disclosure|Remove ASP.NET MVC version headers
+10027|Server Leaks Inbound Information|Low|Medium|200|105|Inbound info leak|Remove inbound info headers
+10028|Server Leaks Outbound Information|Low|Medium|200|105|Outbound info leak|Remove outbound info headers
+10029|Content-Type Mismatch|Low|Medium|16|13|Content-Type mismatch|Set correct Content-Type
+10030|Incomplete or No Cache-control|Low|Medium|524|13|Missing cache control|Set cache control headers
+10031|X-Content-Type-Options Missing|Low|Medium|16|13|Missing X-Content-Type-Options|Add X-Content-Type-Options
+10032|X-XSS-Protection Missing|Low|Medium|79|8|Missing XSS protection header|Add X-XSS-Protection header
+10033|X-Frame-Options Missing|Low|Medium|16|15|Missing X-Frame-Options|Add X-Frame-Options: SAMEORIGIN
+10034|X-Frame-Options Error|Low|Medium|16|15|X-Frame-Options error|Fix X-Frame-Options header
+10035|HTTP Method Confusion|Low|Medium|650|18|HTTP method confusion|Restrict HTTP methods
+10036|Incomplete CSP|Low|Medium|693|17|Incomplete CSP|Review CSP policy
+10037|CSP Header Missing|Low|Medium|693|17|Missing CSP|Add CSP header
+10038|Weak Cipher|Low|Medium|326|13|Weak cipher|Use strong ciphers
+10039|SSL/TLS Weak MAC|Low|Medium|327|13|Weak MAC algorithm|Use strong MAC algorithms
+10040|SSL/TLS Weak MAC Algorithm|Low|Medium|327|13|Weak MAC|Use strong MAC
+10041|Session ID in URL|Low|Medium|384|13|Session ID in URL|Use cookies
+10042|Password Field Cleartext|Low|Medium|200|13|Password in cleartext|Use HTTPS
+10043|HTTP to HTTPS Redirect|Low|Medium|319|13|HTTP to HTTPS redirect|Use HTTPS directly
+10044|Cookie Secure Flag Not Set|Low|Medium|614|13|Cookie secure flag|Set secure flag
+10045|Cookie HttpOnly Flag Not Set|Low|Medium|614|13|Cookie httpOnly|Set httpOnly flag
+10046|Cookie SameSite Not Set|Low|Medium|614|13|Cookie SameSite|Set SameSite attribute
+10047|X-Forwarded-For Header|Low|Medium|200|13|X-Forwarded-For header|Review X-Forwarded-For handling
+10048|X-Forwarded-Host Header|Low|Medium|200|13|X-Forwarded-Host header|Review X-Forwarded-Host handling
+10049|X-Forwarded-Proto Header|Low|Medium|200|13|X-Forwarded-Proto header|Review X-Forwarded-Proto handling
+10050|Cookie Secure Flag Not Set Over HTTP|Low|Medium|614|13|Secure flag over HTTP|Use HTTPS

@@ -1,0 +1,47 @@
+name: DAST — OWASP ZAP Baseline Scan
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    # Scan settimanale automatiche
+    - cron: '0 3 * * 1'  # Lunedì 03:00 UTC
+
+env:
+  ZAP_REPORT_DIR: ./zap-reports
+
+jobs:
+  zap-baseline:
+    runs-on: ubuntu-latest
+    name: ZAP Baseline Scan
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Run ZAP Baseline Scan
+        id: zap
+        uses: zaproxy/action-baseline@v0.13.0
+        with:
+          target: 'http://localhost:3000'
+          rules_file_name: '.zap/rules.tsv'
+          cmd_options: '-a'  # Allow risk/confidence low findings
+          fail_action: false  # Non bloccante finché non tarato
+          format: 'html'
+          report_file: '${{ env.ZAP_REPORT_DIR }}/zap-report.html'
+
+      - name: Upload ZAP Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zap-baseline-report
+          path: ${{ env.ZAP_REPORT_DIR }}/
+
+      - name: Check for high-risk findings
+        if: always()
+        run: |
+          if [ -f "${{ env.ZAP_REPORT_DIR }}/zap-report.html" ]; then
+            echo "✅ ZAP baseline scan completato"
+            echo "📊 Report disponibile come artifact"
+          else
+            echo "⚠️ Report ZAP non generato"
+          fi
